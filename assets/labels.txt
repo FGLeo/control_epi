@@ -1,0 +1,8 @@
+boots
+helmet
+helmet on
+no boots
+no helmet
+no vest
+person
+vest
