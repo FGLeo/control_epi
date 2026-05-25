@@ -141,33 +141,38 @@ class DashboardScreen extends StatelessWidget {
               },
             ),
             const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.outline),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('Clases esperadas', style: textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: yoloService.expectedClasses
-                        .map(
-                          (String item) => Chip(
-                            label: Text(item),
-                            backgroundColor: AppColors.neutral,
-                            side: const BorderSide(color: AppColors.outline),
-                          ),
-                        )
-                        .toList(),
+            ValueListenableBuilder<List<String>>(
+              valueListenable: yoloService.expectedClassesNotifier,
+              builder: (BuildContext context, List<String> expectedClasses, _) {
+                return Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.outline),
                   ),
-                ],
-              ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('Clases esperadas', style: textTheme.titleMedium),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: expectedClasses
+                            .map(
+                              (String item) => Chip(
+                                label: Text(item),
+                                backgroundColor: AppColors.neutral,
+                                side: const BorderSide(color: AppColors.outline),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ],
         ),

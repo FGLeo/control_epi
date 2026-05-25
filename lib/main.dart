@@ -8,5 +8,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await HistoryService.instance.initialize();
   await YoloService.instance.refreshModelState();
+  HistoryService.instance.updateExpectedClasses(YoloService.instance.expectedClasses);
   runApp(const App());
 }

@@ -15,12 +15,16 @@ class YoloService {
   final ValueNotifier<String> modelStatusNotifier = ValueNotifier<String>('Modelo pendiente');
   final ValueNotifier<bool> modelReadyNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<DetectionResult?> latestDetectionNotifier = ValueNotifier<DetectionResult?>(null);
+  final ValueNotifier<List<String>> expectedClassesNotifier =
+      ValueNotifier<List<String>>(fallbackExpectedClassNames);
 
   YOLO? _predictor;
 
-  List<String> get expectedClasses => expectedClassNames;
+  List<String> get expectedClasses => expectedClassesNotifier.value;
 
   Future<void> refreshModelState() async {
+    expectedClassesNotifier.value = await loadExpectedClassNames();
+
     try {
       final ByteData data = await rootBundle.load(modelPath);
       if (data.lengthInBytes <= 32) {
@@ -31,7 +35,8 @@ class YoloService {
 
       final Map<String, dynamic> info = await YOLO.inspectModel(modelPath);
       final Object? task = info['task'];
-      modelStatusNotifier.value = 'Modelo cargado (${task ?? 'detect'})';
+      modelStatusNotifier.value =
+          'Modelo cargado (${task ?? 'detect'}) · ${expectedClassesNotifier.value.length} clases';
       modelReadyNotifier.value = true;
     } catch (_) {
       modelStatusNotifier.value = 'Modelo pendiente: no se pudo cargar $modelPath';

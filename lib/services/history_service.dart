@@ -49,7 +49,7 @@ class HistoryService {
       confidenceThreshold: 0.35,
       saveHistory: true,
       modelPath: 'assets/models/ppt.tflite',
-      expectedClasses: expectedClassNames,
+      expectedClasses: fallbackExpectedClassNames,
     ),
   );
 
@@ -57,6 +57,7 @@ class HistoryService {
 
   Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
+    final List<String> expectedClasses = await loadExpectedClassNames();
     final List<String> rawHistory = _prefs?.getStringList(_historyKey) ?? const <String>[];
     final List<HistoryItem> items = rawHistory
         .map((String item) => HistoryItem.fromMap(jsonDecode(item) as Map<String, dynamic>))
@@ -64,8 +65,11 @@ class HistoryService {
       ..sort((HistoryItem a, HistoryItem b) => b.timestamp.compareTo(a.timestamp));
 
     final AppSettings settings = settingsNotifier.value.copyWith(
-      confidenceThreshold: _prefs?.getDouble(_confidenceKey) ?? settingsNotifier.value.confidenceThreshold,
+      confidenceThreshold: normalizeConfidenceThreshold(
+        _prefs?.getDouble(_confidenceKey) ?? settingsNotifier.value.confidenceThreshold,
+      ),
       saveHistory: _prefs?.getBool(_saveHistoryKey) ?? settingsNotifier.value.saveHistory,
+      expectedClasses: expectedClasses,
     );
 
     historyNotifier.value = items;
@@ -73,13 +77,21 @@ class HistoryService {
   }
 
   Future<void> updateConfidenceThreshold(double value) async {
-    settingsNotifier.value = settingsNotifier.value.copyWith(confidenceThreshold: value);
-    await _prefs?.setDouble(_confidenceKey, value);
+    final double normalizedValue = normalizeConfidenceThreshold(value);
+    settingsNotifier.value = settingsNotifier.value.copyWith(confidenceThreshold: normalizedValue);
+    await _prefs?.setDouble(_confidenceKey, normalizedValue);
   }
 
   Future<void> updateSaveHistory(bool value) async {
     settingsNotifier.value = settingsNotifier.value.copyWith(saveHistory: value);
     await _prefs?.setBool(_saveHistoryKey, value);
+  }
+
+  void updateExpectedClasses(List<String> value) {
+    final List<String> normalized = value.where((String item) => item.trim().isNotEmpty).toList();
+    settingsNotifier.value = settingsNotifier.value.copyWith(
+      expectedClasses: normalized.isEmpty ? fallbackExpectedClassNames : normalized,
+    );
   }
 
   Future<void> addHistoryItem(HistoryItem item) async {
@@ -101,6 +113,10 @@ class HistoryService {
       historyNotifier.value.where((HistoryItem item) => item.status.name == 'alerta').length;
 
   HistoryItem? get lastItem => historyNotifier.value.isEmpty ? null : historyNotifier.value.first;
+
+  double normalizeConfidenceThreshold(double value) {
+    return value.clamp(0.10, 0.95).toDouble();
+  }
 
   Future<void> _persistHistory(List<HistoryItem> items) async {
     final List<String> raw = items.map((HistoryItem item) => jsonEncode(item.toMap())).toList();

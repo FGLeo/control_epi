@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:ultralytics_yolo/ultralytics_yolo.dart';
@@ -35,14 +37,36 @@ class _RealtimeCameraScreenState extends State<RealtimeCameraScreen> {
   @override
   void initState() {
     super.initState();
-    _confidenceThreshold = _historyService.settingsNotifier.value.confidenceThreshold;
+    _confidenceThreshold =
+        _historyService.normalizeConfidenceThreshold(_historyService.settingsNotifier.value.confidenceThreshold);
+    _historyService.settingsNotifier.addListener(_syncThresholdFromSettings);
     _yoloService.refreshModelState();
   }
 
   @override
   void dispose() {
+    _historyService.settingsNotifier.removeListener(_syncThresholdFromSettings);
     _controller.stop();
     super.dispose();
+  }
+
+  void _syncThresholdFromSettings() {
+    final double nextThreshold =
+        _historyService.normalizeConfidenceThreshold(_historyService.settingsNotifier.value.confidenceThreshold);
+
+    if ((nextThreshold - _confidenceThreshold).abs() < 0.001) {
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _confidenceThreshold = nextThreshold;
+      });
+    }
+
+    if (_controller.isInitialized) {
+      unawaited(_controller.setConfidenceThreshold(nextThreshold));
+    }
   }
 
   Future<void> _handleResults(List<YOLOResult> results) async {
@@ -107,12 +131,21 @@ class _RealtimeCameraScreenState extends State<RealtimeCameraScreen> {
     await _controller.switchCamera();
   }
 
-  Future<void> _updateThreshold(double value) async {
+  void _previewThreshold(double value) {
     setState(() {
-      _confidenceThreshold = value;
+      _confidenceThreshold = _historyService.normalizeConfidenceThreshold(value);
     });
-    await _controller.setConfidenceThreshold(value);
-    await _historyService.updateConfidenceThreshold(value);
+  }
+
+  Future<void> _updateThreshold(double value) async {
+    final double normalizedValue = _historyService.normalizeConfidenceThreshold(value);
+    setState(() {
+      _confidenceThreshold = normalizedValue;
+    });
+    if (_controller.isInitialized) {
+      await _controller.setConfidenceThreshold(normalizedValue);
+    }
+    await _historyService.updateConfidenceThreshold(normalizedValue);
   }
 
   @override
@@ -213,7 +246,8 @@ class _RealtimeCameraScreenState extends State<RealtimeCameraScreen> {
                         max: 0.95,
                         divisions: 17,
                         label: _confidenceThreshold.toStringAsFixed(2),
-                        onChanged: (double value) => _updateThreshold(value),
+                        onChanged: _previewThreshold,
+                        onChangeEnd: _updateThreshold,
                       ),
                       const SizedBox(height: 12),
                       Row(

@@ -1,4 +1,6 @@
-const List<String> expectedClassNames = <String>[
+import 'package:flutter/services.dart';
+
+const List<String> fallbackExpectedClassNames = <String>[
   'boots',
   'helmet',
   'helmet on',
@@ -57,4 +59,23 @@ String normalizeClassName(String value) {
 
 String friendlyClassName(String value) {
   return classFriendlyNames[normalizeClassName(value)] ?? value.replaceAll('_', ' ');
+}
+
+Future<List<String>> loadExpectedClassNames() async {
+  try {
+    final String raw = await rootBundle.loadString('assets/labels.txt');
+    final List<String> labels = raw
+        .split(RegExp(r'\r?\n'))
+        .map((String item) => item.trim())
+        .where((String item) => item.isNotEmpty)
+        .toList();
+
+    if (labels.isNotEmpty) {
+      return labels;
+    }
+  } catch (_) {
+    // Usa fallback si el asset no existe o no pudo leerse.
+  }
+
+  return fallbackExpectedClassNames;
 }

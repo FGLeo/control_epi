@@ -4,20 +4,65 @@ import '../core/constants/app_colors.dart';
 import '../services/history_service.dart';
 import '../services/yolo_service.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
   static const String routeName = '/settings';
 
   @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final HistoryService _historyService = HistoryService.instance;
+  final YoloService _yoloService = YoloService.instance;
+  double? _draftThreshold;
+
+  @override
+  void initState() {
+    super.initState();
+    _draftThreshold = _historyService.settingsNotifier.value.confidenceThreshold;
+    _historyService.settingsNotifier.addListener(_syncThresholdFromSettings);
+  }
+
+  @override
+  void dispose() {
+    _historyService.settingsNotifier.removeListener(_syncThresholdFromSettings);
+    super.dispose();
+  }
+
+  void _syncThresholdFromSettings() {
+    final double value = _historyService.settingsNotifier.value.confidenceThreshold;
+    if (_draftThreshold != value && mounted) {
+      setState(() {
+        _draftThreshold = value;
+      });
+    }
+  }
+
+  void _previewThreshold(double value) {
+    setState(() {
+      _draftThreshold = _historyService.normalizeConfidenceThreshold(value);
+    });
+  }
+
+  Future<void> _commitThreshold(double value) async {
+    final double normalizedValue = _historyService.normalizeConfidenceThreshold(value);
+    setState(() {
+      _draftThreshold = normalizedValue;
+    });
+    await _historyService.updateConfidenceThreshold(normalizedValue);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final HistoryService historyService = HistoryService.instance;
-    final YoloService yoloService = YoloService.instance;
+    final double sliderValue =
+        _draftThreshold ?? _historyService.settingsNotifier.value.confidenceThreshold;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Configuracion')),
       body: ValueListenableBuilder<AppSettings>(
-        valueListenable: historyService.settingsNotifier,
+        valueListenable: _historyService.settingsNotifier,
         builder: (BuildContext context, AppSettings settings, _) {
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -34,13 +79,15 @@ class SettingsScreen extends StatelessWidget {
                   children: <Widget>[
                     Text('Confidence threshold', style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
-                    Text(settings.confidenceThreshold.toStringAsFixed(2)),
+                    Text(sliderValue.toStringAsFixed(2)),
                     Slider(
-                      value: settings.confidenceThreshold,
+                      value: sliderValue,
                       min: 0.1,
                       max: 0.95,
                       divisions: 17,
-                      onChanged: (double value) => historyService.updateConfidenceThreshold(value),
+                      label: sliderValue.toStringAsFixed(2),
+                      onChanged: _previewThreshold,
+                      onChangeEnd: _commitThreshold,
                     ),
                   ],
                 ),
@@ -48,7 +95,7 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 16),
               SwitchListTile.adaptive(
                 value: settings.saveHistory,
-                onChanged: (bool value) => historyService.updateSaveHistory(value),
+                onChanged: (bool value) => _historyService.updateSaveHistory(value),
                 title: const Text('Guardar historial local'),
                 subtitle: const Text('Activa o desactiva el registro de detecciones.'),
                 tileColor: AppColors.surface,
@@ -59,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               ValueListenableBuilder<String>(
-                valueListenable: yoloService.modelStatusNotifier,
+                valueListenable: _yoloService.modelStatusNotifier,
                 builder: (BuildContext context, String modelStatus, _) {
                   return Container(
                     padding: const EdgeInsets.all(20),
@@ -80,7 +127,10 @@ class SettingsScreen extends StatelessWidget {
                         Text('Estado actual: $modelStatus'),
                         const SizedBox(height: 16),
                         OutlinedButton.icon(
-                          onPressed: yoloService.refreshModelState,
+                          onPressed: () async {
+                            await _yoloService.refreshModelState();
+                            _historyService.updateExpectedClasses(_yoloService.expectedClasses);
+                          },
                           icon: const Icon(Icons.refresh_rounded),
                           label: const Text('Revalidar modelo'),
                         ),
@@ -90,33 +140,38 @@ class SettingsScreen extends StatelessWidget {
                 },
               ),
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColors.outline),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text('Clases esperadas del modelo', style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: settings.expectedClasses
-                          .map(
-                            (String item) => Chip(
-                              label: Text(item),
-                              backgroundColor: AppColors.neutral,
-                              side: const BorderSide(color: AppColors.outline),
-                            ),
-                          )
-                          .toList(),
+              ValueListenableBuilder<List<String>>(
+                valueListenable: _yoloService.expectedClassesNotifier,
+                builder: (BuildContext context, List<String> expectedClasses, _) {
+                  return Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AppColors.outline),
                     ),
-                  ],
-                ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text('Clases esperadas del modelo', style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: expectedClasses
+                              .map(
+                                (String item) => Chip(
+                                  label: Text(item),
+                                  backgroundColor: AppColors.neutral,
+                                  side: const BorderSide(color: AppColors.outline),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           );
