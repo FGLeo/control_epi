@@ -8,6 +8,7 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 import '../models/epi_status.dart';
 import '../models/video_analysis_result.dart';
 import 'epi_validation_service.dart';
+import 'history_service.dart';
 import 'yolo_service.dart';
 
 class VideoAnalysisService {
@@ -17,6 +18,7 @@ class VideoAnalysisService {
 
   final YoloService _yoloService = YoloService.instance;
   final EpiValidationService _validationService = EpiValidationService.instance;
+  final HistoryService _historyService = HistoryService.instance;
 
   Future<VideoAnalysisResult> analyzeVideo({
     required XFile videoFile,
@@ -60,11 +62,16 @@ class VideoAnalysisService {
           bytes,
           confidenceThreshold: confidenceThreshold,
         );
-        final detection = _validationService.validate(results, confidenceThreshold);
+        final detection = _validationService.validate(
+          results,
+          confidenceThreshold,
+          classThresholds: _historyService.settingsNotifier.value.classThresholds,
+        );
 
         if (detection.status == EpiStatus.alerta) {
           totalAlerts += 1;
           missing.addAll(detection.missingItems);
+          missing.addAll(detection.insufficientEvidenceItems);
           moments.add(_formatTime(Duration(milliseconds: timeMs)));
         }
       }

@@ -53,12 +53,64 @@ const Map<String, String> classFriendlyNames = <String, String>{
   'no_boots': 'Sin botas',
 };
 
+const Map<String, double> defaultClassConfidenceThresholds = <String, double>{
+  'person': 0.40,
+  'helmet': 0.18,
+  'no_helmet': 0.28,
+  'vest': 0.20,
+  'no_vest': 0.28,
+  'boots': 0.18,
+  'no_boots': 0.30,
+};
+
+const List<String> configurableClassThresholdKeys = <String>[
+  'person',
+  'helmet',
+  'no_helmet',
+  'vest',
+  'no_vest',
+  'boots',
+  'no_boots',
+];
+
 String normalizeClassName(String value) {
   return value.trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
 }
 
 String friendlyClassName(String value) {
   return classFriendlyNames[normalizeClassName(value)] ?? value.replaceAll('_', ' ');
+}
+
+String canonicalThresholdKey(String value) {
+  final String normalized = normalizeClassName(value);
+
+  if (personAliases.contains(normalized)) {
+    return 'person';
+  }
+  if (helmetAliases.contains(normalized)) {
+    return 'helmet';
+  }
+  if (missingHelmetAliases.contains(normalized)) {
+    return 'no_helmet';
+  }
+  if (vestAliases.contains(normalized)) {
+    return 'vest';
+  }
+  if (missingVestAliases.contains(normalized)) {
+    return 'no_vest';
+  }
+  if (bootsAliases.contains(normalized)) {
+    return 'boots';
+  }
+  if (missingBootsAliases.contains(normalized)) {
+    return 'no_boots';
+  }
+
+  return normalized;
+}
+
+String friendlyThresholdName(String key) {
+  return friendlyClassName(canonicalThresholdKey(key));
 }
 
 Future<List<String>> loadExpectedClassNames() async {

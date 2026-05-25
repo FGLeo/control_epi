@@ -1,6 +1,7 @@
 enum EpiStatus {
   correcto,
   alerta,
+  ambiguo,
   sinPersonas,
   modeloPendiente,
   analizando,
@@ -13,6 +14,8 @@ extension EpiStatusX on EpiStatus {
         return 'Equipo completo';
       case EpiStatus.alerta:
         return 'EPI incompleto';
+      case EpiStatus.ambiguo:
+        return 'Validacion ambigua';
       case EpiStatus.sinPersonas:
         return 'Sin personas detectadas';
       case EpiStatus.modeloPendiente:
@@ -23,4 +26,5 @@ extension EpiStatusX on EpiStatus {
   }
 
   bool get isAlert => this == EpiStatus.alerta;
+  bool get isAmbiguous => this == EpiStatus.ambiguo;
 }
